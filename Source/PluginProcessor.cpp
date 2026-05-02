@@ -16,8 +16,8 @@ BandoneonProcessor::BandoneonProcessor()
       apvts(*this, nullptr, "State", createParams())
 {
     fluidSettings = new_fluid_settings();
-    fluid_settings_setstr(fluidSettings, "synth.reverb.active", "no");
-    fluid_settings_setstr(fluidSettings, "synth.chorus.active", "no");
+    fluid_settings_setint(fluidSettings, "synth.reverb.active", 0);
+    fluid_settings_setint(fluidSettings, "synth.chorus.active", 0);
     fluidSynth = new_fluid_synth(fluidSettings);
 }
 
@@ -37,12 +37,39 @@ bool BandoneonProcessor::loadSF2(const juce::String& path)
         return false;
 
     sf2Path = path;
+
+    // Seleccionar el primer preset disponible en el SF2 en el canal 0
+    // (el SF2 puede no tener nada en bank=0 prog=0)
+    fluid_sfont_t* sfont = fluid_synth_get_sfont_by_id(fluidSynth, sfontId);
+    if (sfont != nullptr)
+    {
+        fluid_sfont_iteration_start(sfont);
+        fluid_preset_t* preset = fluid_sfont_iteration_next(sfont);
+        if (preset != nullptr)
+        {
+            int bank = fluid_preset_get_banknum(preset);
+            int prog = fluid_preset_get_num(preset);
+            fluid_synth_program_select(fluidSynth, 0, sfontId, bank, prog);
+        }
+    }
+
     return true;
 }
 
 void BandoneonProcessor::prepareToPlay(double sampleRate, int)
 {
-    fluid_synth_set_sample_rate(fluidSynth, static_cast<float>(sampleRate));
+    // FluidSynth no permite cambiar la sample rate después de crear el synth,
+    // hay que recrearlo con la sample rate correcta del host
+    juce::String savedPath = sf2Path;
+
+    if (fluidSynth) delete_fluid_synth(fluidSynth);
+
+    fluid_settings_setnum(fluidSettings, "synth.sample-rate", sampleRate);
+    fluidSynth = new_fluid_synth(fluidSettings);
+    sfontId = -1;
+
+    if (savedPath.isNotEmpty() && juce::File(savedPath).existsAsFile())
+        loadSF2(savedPath);
 }
 
 void BandoneonProcessor::releaseResources() {}
@@ -54,7 +81,8 @@ void BandoneonProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     buffer.clear();
 
     auto* bellowsParam = dynamic_cast<juce::AudioParameterChoice*>(apvts.getParameter("bellows"));
-    bool isOpening = (bellowsParam && bellowsParam->getIndex() == 0);
+    bool isOpening = (bellowsParam != nullptr && bellowsParam->getIndex() == 0);
+    juce::ignoreUnused(isOpening);
 
     {
         juce::ScopedLock sl(notesLock);
@@ -64,20 +92,18 @@ void BandoneonProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (msg.isNoteOn())
             {
                 int pitch = msg.getNoteNumber();
-                fluid_synth_noteon(fluidSynth, isOpening ? 0 : 1,
-                                   pitch, msg.getVelocity());
+                fluid_synth_noteon(fluidSynth, 0, pitch, msg.getVelocity());
                 activeNotes.insert(pitch);
             }
             else if (msg.isNoteOff())
             {
                 int pitch = msg.getNoteNumber();
-                fluid_synth_noteoff(fluidSynth, isOpening ? 0 : 1, pitch);
+                fluid_synth_noteoff(fluidSynth, 0, pitch);
                 activeNotes.erase(pitch);
             }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
                 fluid_synth_all_notes_off(fluidSynth, 0);
-                fluid_synth_all_notes_off(fluidSynth, 1);
                 activeNotes.clear();
             }
         }

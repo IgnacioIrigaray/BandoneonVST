@@ -3,8 +3,14 @@ project(BandoneonVST VERSION 0.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 
+find_package(Freetype REQUIRED)
+foreach(_ft_dir ${FREETYPE_INCLUDE_DIRS})
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -I${_ft_dir}")
+endforeach()
+
 add_subdirectory(JUCE)
-find_package(FluidSynth REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FLUIDSYNTH REQUIRED fluidsynth)
 
 juce_add_plugin(BandoneonVST
     PLUGIN_MANUFACTURER_CODE Nbnd
@@ -28,7 +34,7 @@ target_sources(BandoneonVST PRIVATE
     Source/PluginEditor.cpp
 )
 
-target_include_directories(BandoneonVST PRIVATE Source)
+target_include_directories(BandoneonVST PRIVATE Source ${FLUIDSYNTH_INCLUDE_DIRS})
 
 target_compile_definitions(BandoneonVST PUBLIC
     JUCE_WEB_BROWSER=0
@@ -39,7 +45,8 @@ target_compile_definitions(BandoneonVST PUBLIC
 target_link_libraries(BandoneonVST PRIVATE
     juce::juce_audio_utils
     juce::juce_gui_extra
-    FluidSynth::libfluidsynth
+    ${FLUIDSYNTH_LIBRARIES}
+    Freetype::Freetype
     BandoneonAssets
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags

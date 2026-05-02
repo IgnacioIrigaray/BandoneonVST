@@ -1,6 +1,8 @@
 #pragma once
 
-#include <JuceHeader.h>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include "BandoneonData.h"
 
@@ -39,9 +41,9 @@ private:
     // Altura de la barra de controles
     static constexpr int   kBarH   = 44;
 
-    static constexpr juce::Colour kColOpen  { 0xFFFFD600u };
-    static constexpr juce::Colour kColClose { 0xFFF44336u };
-    static constexpr juce::Colour kColBoth  { 0xFF00BCD4u };
+    inline static const juce::Colour kColOpen  { 0xFFFFD600u };
+    inline static const juce::Colour kColClose { 0xFFF44336u };
+    inline static const juce::Colour kColBoth  { 0xFF00BCD4u };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BandoneonEditor)
 };
